@@ -8,6 +8,10 @@
 [![CI](https://github.com/MaverickUK/GameMinder/actions/workflows/ci.yml/badge.svg)](https://github.com/MaverickUK/GameMinder/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/MaverickUK/GameMinder?include_prereleases&sort=semver)](https://github.com/MaverickUK/GameMinder/releases)
 
+- **Every game in one list:** finds your games across one or more directories and shows real names, not 8.3 filenames, with genre, year, developer, video and sound support
+- **Find the one you want fast:** sort by name, year, genre or how often you play or just start typing to filter
+- **Remembers what you play:** how often, when you last played and for how long, with a shaded bar showing your favourites at a glance
+
 [![GameMinder demo: browsing, sorting, filtering and launching games](docs/gameminder-demo.gif)](docs/gameminder-demo.mp4)
 
 *GameMinder v0.8.0 in DOSBox-X: the startup screen, help, system status, the memory map, full screen view with how much each game has been played, sorting, a game's notes, type-to-filter, launching a game from a batch file with play stats updated on return, adding a new game with its setup program suggested, choosing a colour theme, and the end screen on exit. [Watch as MP4](docs/gameminder-demo.mp4).*
