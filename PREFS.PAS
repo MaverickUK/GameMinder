@@ -66,6 +66,7 @@ var
   ColorHorizontalMenuPrimaryText:byte;
   ColorHorizonalMenuHighlightText:byte;
   ColorHorizonalMenuHighlightBackground:byte;
+  ColorHintText:byte; { Help text on the menu's second row }
 
 function ParseView(name:string; default:byte):byte;
 procedure LoadSettings;
@@ -124,6 +125,8 @@ begin
   ColorHorizontalMenuPrimaryText := GetConfigColor('ColorHorizontalMenuPrimaryText',ColWhite);
   ColorHorizonalMenuHighlightText := GetConfigColor('ColorHorizonalMenuHighlightText',ColBlue);
   ColorHorizonalMenuHighlightBackground := GetConfigColor('ColorHorizonalMenuHighlightBackground',ColWhite);
+  { Menu help text, the same as other text unless set }
+  ColorHintText := GetConfigColor('ColorHintText',ColorText);
 end;
 
 { Read settings from SETTINGS.TXT next to GAMEMIND.EXE, wherever it's run from }

@@ -34,6 +34,9 @@ type
   { Games sorting modes }
   TSortMode = (smName, smDeveloper, smYear, smGenre, smType, smTimesPlayed, smTimePlayed);
 
+  { Fields the games can be filtered by value, in the Filter menu's order }
+  TValueField = (vfNone, vfSound, vfVideo, vfGenre, vfType);
+
   { Individual game record - strings held on heap, nil when blank }
   PGame = ^TGame;
   TGame = record
@@ -66,6 +69,21 @@ type
   PGameView = ^TGameView;
   TGameView = array[0..MaxGamesLimit - 1] of PGame;
 
+  { A distinct value of a field, e.g. Roland MT-32 for Sound }
+  PValue = ^TValue;
+  TValue = record
+    Key: PString;     { rolandmt32 - lower case, without spaces or hyphens }
+    Caption: PString; { Roland MT-32 - as first found }
+    Games: integer;   { How many games have it }
+    LastGame: PGame;  { Last game counted, so a game is only counted once }
+  end;
+
+  { A field's values, sorted by key }
+  PValueCollection = ^TValueCollection;
+  TValueCollection = object(TCollection)
+    procedure FreeItem(Item: Pointer); virtual;
+  end;
+
 var
   GameList: PGameCollection; { All games found, in current sort order }
   View: PGameView;
@@ -74,6 +92,10 @@ var
   GameCapReached: boolean;
   CurrentSort: TSortMode;
   CurrentFilter: string[30];
+  { Value filter e.g. Sound: Roland MT-32, vfNone if not filtering by value }
+  ValueFilterField: TValueField;
+  ValueFilterKey: string;
+  ValueFilterCaption: string;
   PlayStatsEnabled: boolean;
   ShowScanProgress: boolean;
   { This session, for the exit screen }
@@ -121,6 +143,20 @@ function ViewGame(index:integer):PGame;
 function IndexInView(game:PGame):integer;
 function SortModeName(mode:TSortMode):string;
 function ParseSortMode(name:string; default:TSortMode):TSortMode;
+{ Filtering by value e.g. Sound: Roland MT-32 }
+function NextValue(var rest:string; var item:string):boolean;
+function ValueKey(value:string):string;
+function GameFieldText(game:PGame; field:TValueField):string;
+function GameHasValue(game:PGame; field:TValueField; key:string):boolean;
+procedure BuildValueLists;
+function ValueCount(field:TValueField):integer;
+function ValueCaption(field:TValueField; index:integer):string;
+function ValueGames(field:TValueField; index:integer):integer;
+function FindValue(field:TValueField; key:string):integer;
+function ValueFieldName(field:TValueField):string;
+procedure SetValueFilter(field:TValueField; index:integer);
+procedure ClearValueFilter;
+function ValueFilterText:string;
 { Stats }
 procedure GetLibraryStats(var plays:longint; var minutes:longint; var mostPlayed:PGame);
 procedure RecordSessionPlay(name:string; minutes:longint);
@@ -158,6 +194,27 @@ begin
   DisposeGame(PGame(Item));
 end;
 
+procedure TValueCollection.FreeItem(Item: Pointer);
+begin
+  DisposeStr(PValue(Item)^.Key);
+  DisposeStr(PValue(Item)^.Caption);
+  Dispose(PValue(Item));
+end;
+
+var
+  ValueLists: array[TValueField] of PValueCollection; { nil until BuildValueLists }
+
+procedure FreeValueLists;
+var
+  field:TValueField;
+begin
+  for field := vfNone to vfType do
+    if ( ValueLists[field] <> nil ) then begin
+      Dispose(ValueLists[field], Done);
+      ValueLists[field] := nil;
+    end;
+end;
+
 { ////////////////// Setup & teardown ////////////////// }
 
 procedure InitGames(maxCount:integer);
@@ -174,10 +231,12 @@ begin
   GameCapReached := false;
   CurrentSort := smName;
   CurrentFilter := '';
+  ClearValueFilter;
 end;
 
 procedure DoneGames;
 begin
+  FreeValueLists;
   if ( GameList <> nil ) then begin
     Dispose(GameList, Done);
     GameList := nil;
@@ -828,7 +887,8 @@ begin
   ApplyFilter(CurrentFilter);
 end;
 
-{ Rebuild the view with games whose name or type contains the filter text }
+{ Rebuild the view with games whose name or type contains the filter text,
+  and that have the value filter's value, if there is one }
 procedure ApplyFilter(filter:string);
 var
   i:integer;
@@ -839,8 +899,10 @@ begin
 
   for i := 0 to GameList^.Count - 1 do begin
     game := GameList^.At(i);
-    if ContainsText(PStr(game^.Name), CurrentFilter)
-       or ContainsText(PStr(game^.GameType), CurrentFilter) then begin
+    if ( ContainsText(PStr(game^.Name), CurrentFilter)
+         or ContainsText(PStr(game^.GameType), CurrentFilter) )
+       and ( ( ValueFilterField = vfNone )
+             or GameHasValue(game, ValueFilterField, ValueFilterKey) ) then begin
       View^[ViewCount] := game;
       inc(ViewCount);
     end;
@@ -894,6 +956,212 @@ begin
   else if ( name = 'TIMESPLAYED' ) then ParseSortMode := smTimesPlayed
   else if ( name = 'TIMEPLAYED' ) then ParseSortMode := smTimePlayed
   else ParseSortMode := default;
+end;
+
+{ ////////////////// Filtering by value ////////////////// }
+
+{ Take the next value off a field that may hold several, separated by / , ; or +
+  e.g. "Sound Blaster / Roland MT-32". Returns false when there are no more }
+function NextValue(var rest:string; var item:string):boolean;
+var
+  i:integer;
+begin
+  NextValue := false;
+  while ( length(rest) > 0 ) do begin
+    i := 1;
+    while ( i <= length(rest) ) and not ( rest[i] in ['/', ',', ';', '+'] ) do
+      inc(i);
+    item := Trim(copy(rest, 1, i - 1));
+    rest := copy(rest, i + 1, 255);
+    if ( length(item) > 0 ) then begin
+      NextValue := true;
+      exit;
+    end;
+  end;
+end;
+
+{ Values that only differ by case, spaces or hyphens are the same value
+  e.g. Roland MT-32, ROLAND MT32 and roland mt 32 }
+function ValueKey(value:string):string;
+var
+  i:integer;
+  key:string;
+begin
+  key := '';
+  for i := 1 to length(value) do
+    if not ( value[i] in [' ', '-'] ) then key := key + value[i];
+  ValueKey := LowerStr(key);
+end;
+
+function GameFieldText(game:PGame; field:TValueField):string;
+begin
+  case field of
+    vfSound: GameFieldText := PStr(game^.Sound);
+    vfVideo: GameFieldText := PStr(game^.Video);
+    vfGenre: GameFieldText := PStr(game^.Genre);
+    vfType: GameFieldText := PStr(game^.GameType);
+  else
+    GameFieldText := '';
+  end;
+end;
+
+{ Whether one of a game's values for a field has this key }
+function GameHasValue(game:PGame; field:TValueField; key:string):boolean;
+var
+  rest,item:string;
+begin
+  GameHasValue := false;
+  rest := GameFieldText(game, field);
+  while NextValue(rest, item) do
+    if ( ValueKey(item) = key ) then begin
+      GameHasValue := true;
+      exit;
+    end;
+end;
+
+{ Add a value found in a game to a field's list, or count it if it's already there }
+procedure AddValue(list:PValueCollection; game:PGame; caption:string);
+var
+  key:string;
+  lo,hi,mid,compared:integer;
+  value:PValue;
+begin
+  key := ValueKey(caption);
+  if ( length(key) = 0 ) then exit;
+
+  { Binary search, as the list is kept sorted by key }
+  lo := 0;
+  hi := list^.Count - 1;
+  while ( lo <= hi ) do begin
+    mid := ( lo + hi ) div 2;
+    value := list^.At(mid);
+    if ( value^.Key^ < key ) then compared := -1
+    else if ( value^.Key^ > key ) then compared := 1
+    else compared := 0;
+
+    if ( compared = 0 ) then begin
+      if ( value^.LastGame <> game ) then begin
+        inc(value^.Games);
+        value^.LastGame := game;
+      end;
+      exit;
+    end;
+    if ( compared < 0 ) then lo := mid + 1 else hi := mid - 1;
+  end;
+
+  New(value);
+  value^.Key := NewStr(key);
+  value^.Caption := NewStr(caption);
+  value^.Games := 1;
+  value^.LastGame := game;
+  list^.AtInsert(lo, value);
+end;
+
+{ The distinct values of each field across all games, to filter by. Call after
+  loading games and when they change. Clears the value filter if its value has gone }
+procedure BuildValueLists;
+var
+  field:TValueField;
+  i:integer;
+  game:PGame;
+  rest,item:string;
+begin
+  FreeValueLists;
+  for field := vfSound to vfType do
+    ValueLists[field] := New(PValueCollection, Init(20, 20));
+
+  if ( GameList <> nil ) then
+    for i := 0 to GameList^.Count - 1 do begin
+      game := GameList^.At(i);
+      for field := vfSound to vfType do begin
+        rest := GameFieldText(game, field);
+        while NextValue(rest, item) do
+          AddValue(ValueLists[field], game, item);
+      end;
+    end;
+
+  if ( ValueFilterField <> vfNone ) then begin
+    i := FindValue(ValueFilterField, ValueFilterKey);
+    if ( i < 0 ) then ClearValueFilter else SetValueFilter(ValueFilterField, i);
+  end;
+end;
+
+function ValueCount(field:TValueField):integer;
+begin
+  if ( ValueLists[field] = nil ) then
+    ValueCount := 0
+  else
+    ValueCount := ValueLists[field]^.Count;
+end;
+
+function ValueCaption(field:TValueField; index:integer):string;
+begin
+  if ( index >= 0 ) and ( index < ValueCount(field) ) then
+    ValueCaption := PStr(PValue(ValueLists[field]^.At(index))^.Caption)
+  else
+    ValueCaption := '';
+end;
+
+function ValueGames(field:TValueField; index:integer):integer;
+begin
+  if ( index >= 0 ) and ( index < ValueCount(field) ) then
+    ValueGames := PValue(ValueLists[field]^.At(index))^.Games
+  else
+    ValueGames := 0;
+end;
+
+{ Position of a value in a field's list, -1 if no game has it }
+function FindValue(field:TValueField; key:string):integer;
+var
+  i:integer;
+begin
+  FindValue := -1;
+  for i := 0 to ValueCount(field) - 1 do
+    if ( PStr(PValue(ValueLists[field]^.At(i))^.Key) = key ) then begin
+      FindValue := i;
+      exit;
+    end;
+end;
+
+function ValueFieldName(field:TValueField):string;
+begin
+  case field of
+    vfSound: ValueFieldName := 'Sound';
+    vfVideo: ValueFieldName := 'Video';
+    vfGenre: ValueFieldName := 'Genre';
+    vfType: ValueFieldName := 'Type';
+  else
+    ValueFieldName := '';
+  end;
+end;
+
+{ Only show games with a field's value, as well as matching the typed filter.
+  Call ApplyFilter after to update the view }
+procedure SetValueFilter(field:TValueField; index:integer);
+begin
+  if ( index < 0 ) or ( index >= ValueCount(field) ) then begin
+    ClearValueFilter;
+    exit;
+  end;
+  ValueFilterField := field;
+  ValueFilterKey := PStr(PValue(ValueLists[field]^.At(index))^.Key);
+  ValueFilterCaption := ValueCaption(field, index);
+end;
+
+procedure ClearValueFilter;
+begin
+  ValueFilterField := vfNone;
+  ValueFilterKey := '';
+  ValueFilterCaption := '';
+end;
+
+{ e.g. Sound: Roland MT-32, blank if not filtering by value }
+function ValueFilterText:string;
+begin
+  if ( ValueFilterField = vfNone ) then
+    ValueFilterText := ''
+  else
+    ValueFilterText := ValueFieldName(ValueFilterField) + ': ' + ValueFilterCaption;
 end;
 
 { ////////////////// Stats ////////////////// }
@@ -977,6 +1245,8 @@ begin
   ViewCount := 0;
   MaxGames := DefaultMaxGames;
   CurrentFilter := '';
+  FillChar(ValueLists, SizeOf(ValueLists), 0);
+  ClearValueFilter;
   PlayStatsEnabled := true;
   ShowScanProgress := false;
   SessionCount := 0;

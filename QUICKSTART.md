@@ -61,7 +61,7 @@ Enter launches the highlighted game, unless a different menu option is selected.
 
 Start typing to filter the list. For example, `KEEN` shows every game with Keen in its name, and `DEMO` every demo. Backspace edits the filter.
 
-Esc clears the filter, or leaves a sub-menu (Run, Sort or Filter). Otherwise it exits GameMinder.
+Esc goes back a step at a time: it leaves the Theme list or a list of Filter values, putting back what you had, then clears the typed filter, then any Sound, Video, Genre or Type filter, then leaves a sub-menu (Run, Sort or Filter). Otherwise it exits GameMinder.
 
 | Key | |
 |---|---|
@@ -78,6 +78,20 @@ Esc clears the filter, or leaves a sub-menu (Run, Sort or Filter). Otherwise it 
 | F10 | Sort games by total time played |
 | Ins | Add a game |
 | Del | Remove the highlighted game from GameMinder |
+
+## Filtering by sound, video, genre or type
+
+**Filter** has **Sound**, **Video**, **Genre** and **Type** as well as typing. Choose one and press Enter to list every value your games have on the second row, with how many games have each, e.g. `Roland MT-32 (12)`. Left and right show the games with each value as you move along, Enter keeps it and Esc puts back what you had. **Clear** clears both this and the typed filter.
+
+The list is made from your games' `!GM_INFO.TXT` files when GameMinder starts, rescans, or a game is added, edited or removed. A game can list several values, separated by `/`, `,`, `;` or `+`:
+
+```
+sound:AdLib / Sound Blaster / Roland MT-32 / CM-32L
+```
+
+Values that only differ by case, spaces or hyphens are listed once, under the first spelling found, so `MT-32`, `MT32` and `mt 32` are the same. Other spellings are listed separately, e.g. `Roland` and `Roland MT-32`, so it helps to write them the same way in each game.
+
+Typing still filters by name or type, within the value chosen. The bottom of the frame shows both, e.g. `Sound: Roland MT-32 + "monkey"`. A field no game fills in is greyed out.
 
 ## Adding, editing and removing games
 
@@ -118,8 +132,9 @@ Turbo: Background=Blue Text=Yellow Frame=LightGray HeadingText=White HeadingBack
 | `HeadingText`, `HeadingBack` | Column and panel headings |
 | `HighlightText`, `HighlightBack` | Highlighted game |
 | `MenuText`, `MenuHighlightText`, `MenuHighlightBack` | Menu across the top |
+| `HintText` | Help text on the menu's second row |
 
-Colours are names (Black, Blue, Green, Cyan, Red, Magenta, Brown, LightGray, DarkGray, LightBlue, LightGreen, LightCyan, LightRed, LightMagenta, Yellow, White) or numbers 0-15. Backgrounds can only be the first eight, Black to LightGray. Anything a theme leaves out uses the Classic colours, so add your own themes by adding a line.
+Colours are names (Black, Blue, Green, Cyan, Red, Magenta, Brown, LightGray, DarkGray, LightBlue, LightGreen, LightCyan, LightRed, LightMagenta, Yellow, White) or numbers 0-15. Backgrounds can only be the first eight, Black to LightGray. Anything a theme leaves out uses the Classic colours, except `HintText`, which uses the theme's `Text` colour, so add your own themes by adding a line.
 
 ## SETTINGS.TXT
 

@@ -68,6 +68,7 @@ begin
   end;
 
   UpdatePopularity;
+  BuildValueLists;
   LoadGames := cached;
 end;
 
@@ -175,16 +176,20 @@ begin
   RedrawAll;
 end;
 
-{ Scan for games again, keeping the sort, filter and highlighted game }
+{ Scan for games again, keeping the sort, filters and highlighted game }
 procedure RescanGames;
 var
   sortMode:TSortMode;
   filter:string;
+  valueField:TValueField;
+  valueKey:string;
   highlightedPath:string;
   i:integer;
 begin
   sortMode := CurrentSort;
   filter := CurrentFilter;
+  valueField := ValueFilterField;
+  valueKey := ValueFilterKey;
   highlightedPath := '';
   if ( HighlightedGame <> nil ) then highlightedPath := PStr(HighlightedGame^.Path);
 
@@ -195,6 +200,7 @@ begin
   ShowScanProgress := false;
 
   CurrentFilter := filter;
+  SetValueFilter(valueField, FindValue(valueField, valueKey)); { Cleared if it's gone }
   SortGames(sortMode);
 
   scrollTo(0);
@@ -204,10 +210,13 @@ begin
   RedrawAll;
 end;
 
-{ Highlight a game, clearing the filter if it hides it }
+{ Highlight a game, clearing the filters if they hide it }
 procedure ShowGame(game:PGame);
 begin
-  if ( IndexInView(game) < 0 ) then ApplyFilter('');
+  if ( IndexInView(game) < 0 ) then begin
+    ClearValueFilter;
+    ApplyFilter('');
+  end;
   scrollTo(IndexInView(game));
 end;
 
@@ -223,6 +232,7 @@ begin
     if not SaveInfoFile(game, InfoFileName) then
       ShowMessage('Unable to save ' + PStr(game^.Path) + InfoFileName);
     inc(SessionEdits);
+    BuildValueLists;
     SortGames(CurrentSort);
     ShowGame(game);
     SaveCache;
@@ -269,6 +279,7 @@ begin
       else begin
         if ( PlayStatsEnabled ) then LoadPlayStats(game);
         UpdatePopularity;
+        BuildValueLists;
         inc(SessionEdits);
         SortGames(CurrentSort);
         ShowGame(game);
@@ -293,6 +304,8 @@ begin
     if DeleteInfoFile(game, InfoFileName) then begin
       RemoveGame(game);
       UpdatePopularity;
+      BuildValueLists; { May clear the value filter if this was its last game }
+      ApplyFilter(CurrentFilter);
       scrollTo(offset);
       SaveCache;
     end else
@@ -344,6 +357,56 @@ begin
   CurrentTheme := ThemeBefore;
   SetColors(ColorsBefore);
   RedrawAll;
+end;
+
+var
+  ValueBeforeField:TValueField; { Value filter before a value chooser was opened }
+  ValueBeforeKey:string;
+
+{ Show the games with the highlighted value while choosing one }
+procedure PreviewValue;
+begin
+  SetValueFilter(ChoosingField, hIndex);
+  SetFilter(CurrentFilter); { Keeps the highlighted game if it still matches }
+end;
+
+{ List a field's values on the second row e.g. Filter > Sound, to choose with left and right }
+procedure ChooseValue(field:TValueField);
+var
+  index:integer;
+begin
+  if ( field = vfNone ) or ( ValueCount(field) = 0 ) then exit;
+
+  ValueBeforeField := ValueFilterField;
+  ValueBeforeKey := ValueFilterKey;
+  index := 0;
+  if ( ValueFilterField = field ) then index := FindValue(field, ValueFilterKey);
+  if ( index < 0 ) then index := 0;
+
+  ChoosingField := field;
+  showMenu(MenuValues, index);
+  PreviewValue;
+end;
+
+{ Keep filtering by the highlighted value }
+procedure KeepValue;
+begin
+  showMenu(MenuFilter, ord(ChoosingField));
+end;
+
+{ Leave the value chooser, going back to the value filter in use before }
+procedure CancelValue;
+begin
+  showMenu(MenuFilter, ord(ChoosingField));
+  SetValueFilter(ValueBeforeField, FindValue(ValueBeforeField, ValueBeforeKey));
+  SetFilter(CurrentFilter);
+end;
+
+{ Clear the typed filter and the value filter }
+procedure ClearFilters;
+begin
+  ClearValueFilter;
+  SetFilter('');
 end;
 
 { Load THEMES.TXT and use the theme chosen in SETTINGS.TXT }
@@ -552,7 +615,7 @@ end;
 procedure CheckNoGames;
 begin
   if ( GameCount > 0 ) then exit;
-  if ( length(CurrentFilter) > 0 ) then SetFilter('');
+  if ( length(CurrentFilter) > 0 ) or ( ValueFilterField <> vfNone ) then ClearFilters;
   if ( Mode = ModeFullScreen ) then Mode := ModeInfo;
   CheckMenuEnabled;
 end;
@@ -612,6 +675,7 @@ begin
             #75, #77 : begin { Left, Right }
                 if ( ch = #75 ) then changeHorizonalMenu(-1) else changeHorizonalMenu(1);
                 if ( hMenu = MenuTheme ) then PreviewTheme;
+                if ( hMenu = MenuValues ) then PreviewValue;
               end;
 
             {(( Mode - pressing the current panel's key again toggles full screen ))}
@@ -640,7 +704,7 @@ begin
                      else
                        ExecuteGame;
               maSortMenu: showMenu(MenuSort, ord(CurrentSort));
-              maFilterMenu: showMenu(MenuFilter, 0);
+              maFilterMenu: showMenu(MenuFilter, ord(ValueFilterField)); { The field in use, else Filter }
               maAdd: AddNewGame;
               maEdit: EditHighlightedGame;
               maDelete: RemoveHighlightedGame;
@@ -656,7 +720,9 @@ begin
               maSortTimesPlayed: SortBy(smTimesPlayed);
               maSortTimePlayed: SortBy(smTimePlayed);
               { --- Filter --- }
-              maFilterClear: SetFilter('');
+              maFilterValue: ChooseValue(FilterMenuField(hIndex));
+              maFilterClear: ClearFilters;
+              maValueChoose: KeepValue;
               { --- Theme --- }
               maThemeChoose: KeepTheme;
               { --- Run --- }
@@ -670,15 +736,19 @@ begin
                 end;
             end;
         end;
-    #27: begin { Esc - clear filter, then go up a menu, then exit }
-        if ( length(CurrentFilter) > 0 ) then
+    #27: begin { Esc - leave a chooser, clear the filters, go up a menu, then exit }
+        if ( hMenu = MenuTheme ) then
+          CancelTheme
+        else if ( hMenu = MenuValues ) then
+          CancelValue
+        else if ( length(CurrentFilter) > 0 ) then
           SetFilter('')
+        else if ( ValueFilterField <> vfNone ) then
+          ClearFilters
         else if ( hMenu = MenuSort ) then
           showMenu(MenuPrimary, PrimarySortIndex)
         else if ( hMenu = MenuFilter ) then
           showMenu(MenuPrimary, PrimaryFilterIndex)
-        else if ( hMenu = MenuTheme ) then
-          CancelTheme
         else if ( hMenu = MenuRun ) then
           showMenu(MenuPrimary, PrimaryRunIndex)
         else

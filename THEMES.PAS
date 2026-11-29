@@ -6,8 +6,9 @@ One theme per line - its name, a colon, then element=colour pairs:
 
   Turbo: Background=Blue Text=Yellow HighlightBack=Cyan
 
-Elements left out use the Classic colours. Colours are names
-(e.g. LightBlue) or numbers 0-15.
+Elements left out use the Classic colours, except HintText (the help
+text on the menu's second row), which uses the theme's Text colour.
+Colours are names (e.g. LightBlue) or numbers 0-15.
 ------------------------------}
 
 { --------- interface -------- }
@@ -20,7 +21,7 @@ const
 type
   TThemeElement = (teBackground, teText, teFrame, teHeadingText, teHeadingBack,
                    teHighlightText, teHighlightBack, teMenuText,
-                   teMenuHighlightText, teMenuHighlightBack);
+                   teMenuHighlightText, teMenuHighlightBack, teHintText);
 
   TTheme = record
     Name: string[20];
@@ -51,13 +52,14 @@ const
   ElementNames: array[TThemeElement] of string[17] = (
     'BACKGROUND', 'TEXT', 'FRAME', 'HEADINGTEXT', 'HEADINGBACK',
     'HIGHLIGHTTEXT', 'HIGHLIGHTBACK', 'MENUTEXT',
-    'MENUHIGHLIGHTTEXT', 'MENUHIGHLIGHTBACK');
+    'MENUHIGHLIGHTTEXT', 'MENUHIGHLIGHTBACK', 'HINTTEXT');
 
-  { GameMinder's original colours, used for anything a theme leaves out }
+  { GameMinder's original colours, used for anything a theme leaves out.
+    HintText is the exception: it uses the theme's Text colour }
   ClassicColors: array[TThemeElement] of byte = (
     ColBlue, ColWhite, ColWhite, ColYellow, ColRed,
     ColYellow, ColGreen, ColWhite,
-    ColBlue, ColWhite);
+    ColBlue, ColWhite, ColWhite);
 
 var
   ThemeList: array[1..MaxThemes] of TTheme;
@@ -68,8 +70,10 @@ var
   colon,space,equals:byte;
   pair,key:string;
   element:TThemeElement;
+  hintGiven:boolean;
 begin
   ParseThemeLine := false;
+  hintGiven := false;
 
   line := Trim(line);
   if ( length(line) = 0 ) or ( line[1] = ';' ) then exit;
@@ -77,7 +81,7 @@ begin
   if ( colon <= 1 ) then exit;
 
   theme.Name := Trim(copy(line, 1, colon - 1));
-  for element := teBackground to teMenuHighlightBack do
+  for element := teBackground to teHintText do
     theme.Colors[element] := ClassicColors[element];
 
   line := Trim(copy(line, colon + 1, 255));
@@ -91,11 +95,15 @@ begin
     equals := pos('=', pair);
     if ( equals > 1 ) then begin
       key := UpStr(copy(pair, 1, equals - 1));
-      for element := teBackground to teMenuHighlightBack do
-        if ( ElementNames[element] = key ) then
+      for element := teBackground to teHintText do
+        if ( ElementNames[element] = key ) then begin
           theme.Colors[element] := ParseColor(copy(pair, equals + 1, 255), theme.Colors[element]);
+          if ( element = teHintText ) then hintGiven := true;
+        end;
     end;
   end;
+
+  if not hintGiven then theme.Colors[teHintText] := theme.Colors[teText];
 
   ParseThemeLine := true;
 end;
@@ -169,6 +177,7 @@ begin
   theme.Colors[teMenuText] := ColorHorizontalMenuPrimaryText;
   theme.Colors[teMenuHighlightText] := ColorHorizonalMenuHighlightText;
   theme.Colors[teMenuHighlightBack] := ColorHorizonalMenuHighlightBackground;
+  theme.Colors[teHintText] := ColorHintText;
 end;
 
 { Use a theme's colours for the screen }
@@ -185,6 +194,7 @@ begin
     ColorHorizontalMenuPrimaryText := Colors[teMenuText];
     ColorHorizonalMenuHighlightText := Colors[teMenuHighlightText];
     ColorHorizonalMenuHighlightBackground := Colors[teMenuHighlightBack];
+    ColorHintText := Colors[teHintText];
   end;
 end;
 

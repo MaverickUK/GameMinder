@@ -34,7 +34,7 @@ begin
 
   writeLine(' Help: ' + ApplicationName, ColorHeadingText, ColorHeadingBackground );
   writeLine(' Enter  Execute current action', ColorText, ColorBackground);
-  writeLine(' Esc    Clear filter, back or exit', ColorText, ColorBackground);
+  writeLine(' Esc    Back, clear filters or exit', ColorText, ColorBackground);
   writeLine(' ' + #26 + ' ' + #27 + '    Highlight next/previous command', ColorText, ColorBackground);
   writeLine(' ' + #24 + ' ' + #25 + '    Highlight previous/next game', ColorText, ColorBackground);
   writeLine(' PgUp   Move games list up one page', ColorText, ColorBackground);
@@ -457,8 +457,24 @@ begin
 
   if ( game = nil ) then begin
     writeLine(' No games found', ColorHeadingText, ColorHeadingBackground );
-    writeLine(' Nothing matches "' + CurrentFilter + '"', ColorText, ColorBackground );
-    writeLine(' Press Esc to clear the filter', ColorText, ColorBackground );
+    if ( ValueFilterField = vfNone ) then begin
+      writeLine(' Nothing matches "' + CurrentFilter + '"', ColorText, ColorBackground );
+      writeLine(' Press Esc to clear the filter', ColorText, ColorBackground );
+    end
+    else begin
+      if ( length(CurrentFilter) = 0 ) then begin
+        notes := 'Nothing matches ' + ValueFilterText;
+        writeWrapped(notes, ColorText);
+        notes := 'Press Esc to clear ' + ValueFilterText;
+      end
+      else begin
+        notes := 'Nothing matches ' + ValueFilterText + ' and "' + CurrentFilter + '"';
+        writeWrapped(notes, ColorText);
+        blankLine;
+        notes := 'Esc clears "' + CurrentFilter + '", then ' + ValueFilterText;
+      end;
+      writeWrapped(notes, ColorText);
+    end;
     blankRemainingLines;
     exit;
   end;
@@ -474,8 +490,11 @@ begin
       writeLine(' ' + WrapText(notes, PanelTextWidth), ColorHeadingText, ColorBackground );
   end;
   blankLine;
-  writeLine(' Video: ' + PStr(game^.Video), ColorText, ColorBackground );
-  writeLine(' Sound: ' + PStr(game^.Sound), ColorText, ColorBackground );
+  { Video and sound can list several values, so wrap them like notes }
+  notes := 'Video: ' + PStr(game^.Video);
+  writeWrapped(notes, ColorText);
+  notes := 'Sound: ' + PStr(game^.Sound);
+  writeWrapped(notes, ColorText);
   if ( game^.MemoryKB > 0 ) then begin
     available := AvailableMemoryKB;
     if ( game^.MemoryKB > available ) then
