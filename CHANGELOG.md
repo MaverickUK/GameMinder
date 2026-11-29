@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and GameMinder uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While below 1.0.0, MINOR versions add features or change file formats and PATCH versions only fix bugs.
 
-## [Unreleased]
+## [0.9.0] - 2026-11-29
 
 ### Added
 - Filter by sound, video, genre or type: the Filter menu has **Sound**, **Video**, **Genre** and **Type**. Enter lists every value your games have on the second row, with how many games have each, e.g. `Roland MT-32 (12)`. Left and right show the games with each value as you move, Enter keeps it and Esc puts back what you had, as choosing a Theme does. Fields listing several values, e.g. `sound:Sound Blaster / Roland MT-32 / CM-32L`, are split on `/`, `,`, `;` or `+`, and values that only differ by case, spaces or hyphens, e.g. `MT-32` and `MT32`, are listed once. Typing still filters by name or type, within the value chosen, and the frame shows both, e.g. `Sound: Roland MT-32 + "monkey"`. Fields no game fills in are greyed out
