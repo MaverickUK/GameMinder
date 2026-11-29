@@ -12,9 +12,9 @@
 - **Find the one you want fast:** sort by name, year, genre or how often you play, filter by sound card, video, genre or type, or just start typing to filter
 - **Remembers what you play:** how often, when you last played and for how long, with a shaded bar showing your favourites at a glance
 
-[![GameMinder demo: browsing, sorting, filtering and launching games](docs/gameminder-demo.gif)](docs/gameminder-demo.mp4)
+[![GameMinder demo: browsing, sorting, filtering by name and sound card, and launching games](docs/gameminder-demo.gif)](docs/gameminder-demo.mp4)
 
-*GameMinder v0.8.0 in DOSBox-X: the startup screen, help, system status, the memory map, full screen view with how much each game has been played, sorting, a game's notes, type-to-filter, launching a game from a batch file with play stats updated on return, adding a new game with its setup program suggested, choosing a colour theme, and the end screen on exit. [Watch as MP4](docs/gameminder-demo.mp4).*
+*GameMinder in DOSBox-X: the startup screen, help, system status, the memory map, full screen view with how much each game has been played, sorting, a game's notes, type-to-filter, launching a game from a batch file with play stats updated on return, filtering by sound card, adding a new game with its setup program suggested, choosing a colour theme, and the end screen on exit. [Watch as MP4](docs/gameminder-demo.mp4).*
 
 [Watch demo of GameMinder running on a 386 on YouTube](https://www.youtube.com/watch?v=UGUtVTo1mUQ&list=PL10dNdIzl6W1UniVHwAFTED-wT_Ckrucw&index=7)
 
