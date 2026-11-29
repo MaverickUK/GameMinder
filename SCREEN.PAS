@@ -266,11 +266,24 @@ begin
   write(#185, ' Sorted by ', SortModeName(CurrentSort), ' ', #204);
 end;
 
+{ e.g. Filter: keen, Sound: Roland MT-32, or Sound: Roland MT-32 + "keen" }
 procedure RenderFilter;
+const
+  Room = columns - ( columns div 2 + 3 ) - 4; { Up to the frame's right corner }
+var
+  text:string;
 begin
-  if ( length(CurrentFilter) = 0 ) then exit;
+  if ( ValueFilterField = vfNone ) then
+    text := 'Filter: ' + CurrentFilter
+  else if ( length(CurrentFilter) = 0 ) then
+    text := ValueFilterText
+  else
+    text := ValueFilterText + ' + "' + CurrentFilter + '"';
+  if ( ValueFilterField = vfNone ) and ( length(CurrentFilter) = 0 ) then exit;
+
+  if ( length(text) > Room ) then text := copy(text, 1, Room - 3) + '...';
   gotoxy(columns div 2 + 3, FrameBottom);
-  write(#185, ' Filter: ', CurrentFilter, ' ', #204);
+  write(#185, ' ', text, ' ', #204);
 end;
 
 { Draw screen facade }

@@ -340,6 +340,19 @@ begin
   GetTheme(3, theme);
   CheckStr('Theme with no colours', 'Empty', theme.Name);
   CheckInt('Theme with no colours uses Classic', 1, theme.Colors[teBackground]);
+
+  { Menu help text uses the theme's text colour unless it has its own }
+  ParseThemeLine('Turbo: Text=Yellow', theme);
+  CheckInt('HintText defaults to Text', 14, theme.Colors[teHintText]);
+  ParseThemeLine('Turbo: Text=Yellow HintText=LightCyan', theme);
+  CheckInt('HintText', 11, theme.Colors[teHintText]);
+  ParseThemeLine('Turbo: HintText=LightCyan Text=Yellow', theme);
+  CheckInt('HintText before Text', 11, theme.Colors[teHintText]);
+  SetColors(theme);
+  CheckInt('SetColors hint', 11, ColorHintText);
+  ColorHintText := 0;
+  GetColors(theme);
+  CheckInt('GetColors hint', 0, theme.Colors[teHintText]);
 end;
 
 { ////////////////// Games ////////////////// }
@@ -482,6 +495,104 @@ begin
   ScanForInfoFiles(Fixtures + 'GAMES', '!GM_INFO.TXT');
   CheckInt('Scan stops at cap', 2, GameCount);
   CheckBool('Scan reports cap reached', true, GameCapReached);
+end;
+
+{ A game with a sound: line, for the value filter tests }
+function MakeSoundGame(name:string; sound:string):PGame;
+var
+  game:PGame;
+begin
+  game := MakeGame(name, '', '', 0, 0);
+  game^.Sound := NewStr(sound);
+  MakeSoundGame := game;
+end;
+
+procedure TestValues;
+var
+  rest,item,items:string;
+  monkey:PGame;
+begin
+  { Splitting a field into values }
+  rest := 'Sound Blaster / Roland MT-32,, AdLib + GUS ;';
+  items := '';
+  while NextValue(rest, item) do items := items + '[' + item + ']';
+  CheckStr('NextValue splits and trims', '[Sound Blaster][Roland MT-32][AdLib][GUS]', items);
+  rest := ' / , ';
+  CheckBool('NextValue nothing but separators', false, NextValue(rest, item));
+  rest := '';
+  CheckBool('NextValue blank', false, NextValue(rest, item));
+  rest := 'VGA 320x200 256 colours';
+  NextValue(rest, item);
+  CheckStr('NextValue single value', 'VGA 320x200 256 colours', item);
+
+  CheckStr('ValueKey', 'rolandmt32', ValueKey('Roland MT-32'));
+  CheckStr('ValueKey ignores case, spaces and hyphens', 'rolandmt32', ValueKey('ROLAND MT 32'));
+  CheckStr('ValueKey of only separators', '', ValueKey(' - '));
+
+  { Distinct values across games }
+  InitGames(DefaultMaxGames);
+  monkey := MakeSoundGame('Monkey Island 2', 'AdLib / Sound Blaster / Roland MT-32 / CM-32L');
+  AddGame(monkey);
+  AddGame(MakeSoundGame('Lemmings', 'Roland MT32 / Sound Blaster / soundblaster'));
+  AddGame(MakeSoundGame('Doom', 'Sound Blaster / Gravis Ultrasound'));
+  AddGame(MakeSoundGame('Keen', ''));
+  monkey^.GameType := NewStr('Full');
+  BuildValueLists;
+
+  CheckInt('Value count', 5, ValueCount(vfSound));
+  CheckStr('Values sorted', 'AdLib', ValueCaption(vfSound, 0));
+  CheckStr('Values sorted ignoring hyphens', 'CM-32L', ValueCaption(vfSound, 1));
+  CheckStr('Value keeps first spelling', 'Roland MT-32', ValueCaption(vfSound, FindValue(vfSound, 'rolandmt32')));
+  CheckInt('Value counts games', 2, ValueGames(vfSound, FindValue(vfSound, 'rolandmt32')));
+  CheckInt('Value counts a game once', 3, ValueGames(vfSound, FindValue(vfSound, 'soundblaster')));
+  CheckInt('FindValue missing', -1, FindValue(vfSound, 'pcspeaker'));
+  CheckInt('No values for a field', 0, ValueCount(vfVideo));
+  CheckInt('Type values', 1, ValueCount(vfType));
+  CheckStr('ValueCaption out of range', '', ValueCaption(vfSound, 9));
+  CheckInt('ValueGames out of range', 0, ValueGames(vfVideo, 0));
+  CheckStr('ValueFieldName', 'Sound', ValueFieldName(vfSound));
+
+  { Filtering by a value }
+  SortGames(smName);
+  SetValueFilter(vfSound, FindValue(vfSound, 'rolandmt32'));
+  ApplyFilter('');
+  CheckStr('Value filter', 'Lemmings|Monkey Island 2', ViewNames);
+  CheckStr('ValueFilterText', 'Sound: Roland MT-32', ValueFilterText);
+  ApplyFilter('monkey');
+  CheckStr('Value filter and typed filter', 'Monkey Island 2', ViewNames);
+  ApplyFilter('keen');
+  CheckInt('Value filter and typed filter, no match', 0, ViewCount);
+  ApplyFilter('');
+  SortGames(smYear);
+  CheckInt('Value filter survives sort', 2, ViewCount);
+  SetValueFilter(vfSound, -1);
+  CheckBool('SetValueFilter out of range clears', true, ValueFilterField = vfNone);
+  ApplyFilter('');
+  CheckInt('Value filter cleared', 4, ViewCount);
+  CheckStr('ValueFilterText cleared', '', ValueFilterText);
+
+  { Removing the last game with a value clears its filter }
+  SetValueFilter(vfSound, FindValue(vfSound, 'cm32l'));
+  RemoveGame(monkey);
+  BuildValueLists;
+  CheckBool('Value filter cleared when its value goes', true, ValueFilterField = vfNone);
+  CheckInt('Value gone', -1, FindValue(vfSound, 'cm32l'));
+
+  SetValueFilter(vfSound, FindValue(vfSound, 'gravisultrasound'));
+  BuildValueLists;
+  CheckBool('Value filter kept when rebuilt', true, ValueFilterField = vfSound);
+  InitGames(DefaultMaxGames);
+  CheckBool('InitGames clears value filter', true, ValueFilterField = vfNone);
+  CheckInt('InitGames clears values', 0, ValueCount(vfSound));
+
+  { Values from info files }
+  ScanForInfoFiles(Fixtures + 'GAMES', '!GM_INFO.TXT');
+  BuildValueLists;
+  CheckInt('Scanned type values', 2, ValueCount(vfType));
+  CheckStr('Scanned video value', 'EGA', ValueCaption(vfVideo, 0));
+  CheckInt('Scanned genre values', 3, ValueCount(vfGenre));
+  DoneGames;
+  CheckInt('DoneGames clears values', 0, ValueCount(vfGenre));
 end;
 
 procedure TestSortMany;
@@ -849,6 +960,7 @@ begin
   TestInfoAndStats;
   TestPlayLog;
   TestScan;
+  TestValues;
   TestSortMany;
   TestSortModes;
   TestCache;

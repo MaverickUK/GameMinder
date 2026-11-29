@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/MaverickUK/GameMinder?include_prereleases&sort=semver)](https://github.com/MaverickUK/GameMinder/releases)
 
 - **Every game in one list:** finds your games across one or more directories and shows real names, not 8.3 filenames, with genre, year, developer, video and sound support
-- **Find the one you want fast:** sort by name, year, genre or how often you play or just start typing to filter
+- **Find the one you want fast:** sort by name, year, genre or how often you play, filter by sound card, video, genre or type, or just start typing to filter
 - **Remembers what you play:** how often, when you last played and for how long, with a shaded bar showing your favourites at a glance
 
 [![GameMinder demo: browsing, sorting, filtering and launching games](docs/gameminder-demo.gif)](docs/gameminder-demo.mp4)

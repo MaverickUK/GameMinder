@@ -67,3 +67,5 @@ ColorHighlightText:Yellow
 ColorHorizontalMenuPrimaryText:White
 ColorHorizonalMenuHighlightText:Blue
 ColorHorizonalMenuHighlightBackground:White
+; Help text on the menu's second row - the same as ColorText if left out
+ColorHintText:LightCyan

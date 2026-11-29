@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and GameMinder uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While below 1.0.0, MINOR versions add features or change file formats and PATCH versions only fix bugs.
 
+## [Unreleased]
+
+### Added
+- Filter by sound, video, genre or type: the Filter menu has **Sound**, **Video**, **Genre** and **Type**. Enter lists every value your games have on the second row, with how many games have each, e.g. `Roland MT-32 (12)`. Left and right show the games with each value as you move, Enter keeps it and Esc puts back what you had, as choosing a Theme does. Fields listing several values, e.g. `sound:Sound Blaster / Roland MT-32 / CM-32L`, are split on `/`, `,`, `;` or `+`, and values that only differ by case, spaces or hyphens, e.g. `MT-32` and `MT32`, are listed once. Typing still filters by name or type, within the value chosen, and the frame shows both, e.g. `Sound: Roland MT-32 + "monkey"`. Fields no game fills in are greyed out
+- `HintText` theme colour for the help text on the menu's second row, so it stands apart from the options above it. It's LightCyan in the Classic and Turbo themes, and each theme in `THEMES.TXT` has its own. Themes without it use their `Text` colour. `ColorHintText` sets it when using the Color settings
+
+### Changed
+- Esc while choosing a theme now puts back the theme you had straight away, even with a filter typed. It used to clear the filter first, leaving the previewed theme showing. Esc now leaves a theme or value chooser, then clears the typed filter, then the Sound, Video, Genre or Type filter, then goes back to the main menu, then exits
+- The theme list shows ◄ and ► at its ends when there are more themes than fit on the row
+- Video and sound in the game's details (F2) wrap onto more lines rather than being cut off
+
 ## [0.8.1] - 2026-11-08
 
 ### Fixed
